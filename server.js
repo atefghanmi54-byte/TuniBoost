@@ -10,12 +10,19 @@ const ROOT_DIR = __dirname;
 const DB_PATH = path.join(ROOT_DIR, "backend-data.json");
 const JWT_SECRET = process.env.JWT_SECRET || "tuniboost_dev_secret_change_me";
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60 * 12; // 12h
+const OTP_TTL_MINUTES = Number(process.env.OTP_TTL_MINUTES || 10);
+const SENDGRID_API_KEY = process.env.SENDGRID_API_KEY || "";
+const OTP_SENDER_EMAIL = process.env.OTP_SENDER_EMAIL || "no-reply@tuniboost.local";
+const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID || "";
+const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || "";
+const TWILIO_FROM_NUMBER = process.env.TWILIO_FROM_NUMBER || "";
 
 const STATIC_FILES = {
     "/": "index.html",
     "/index.html": "index.html",
     "/style.css": "style.css",
     "/script.js": "script.js",
+    "/assets/tuniboost-pfp.svg": "assets/tuniboost-pfp.svg",
 };
 
 const defaultState = () => ({
@@ -23,6 +30,7 @@ const defaultState = () => ({
     jobs: [],
     posts: [],
     inbox: {},
+    otpCodes: {},
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
 });
@@ -237,9 +245,71 @@ function sanitizeState(payload) {
         jobs: safeArray(payload && payload.jobs),
         posts: safeArray(payload && payload.posts),
         inbox: payload && typeof payload.inbox === "object" && payload.inbox ? payload.inbox : {},
+        otpCodes: payload && typeof payload.otpCodes === "object" && payload.otpCodes ? payload.otpCodes : {},
         createdAt: (payload && payload.createdAt) || db.createdAt || new Date().toISOString(),
         updatedAt: new Date().toISOString(),
     };
+}
+
+function generateOtpCode() {
+    return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+async function sendOtpByEmail(toEmail, code) {
+    if (!SENDGRID_API_KEY) {
+        throw new Error("SENDGRID_API_KEY is not configured");
+    }
+
+    const response = await fetch("https://api.sendgrid.com/v3/mail/send", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${SENDGRID_API_KEY}`,
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+            personalizations: [{ to: [{ email: toEmail }] }],
+            from: { email: OTP_SENDER_EMAIL },
+            subject: "TuniBoost OTP Verification Code",
+            content: [
+                {
+                    type: "text/plain",
+                    value: `Your TuniBoost OTP code is: ${code}. It expires in ${OTP_TTL_MINUTES} minutes.`,
+                },
+            ],
+        }),
+    });
+
+    if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`SendGrid error: ${text || response.status}`);
+    }
+}
+
+async function sendOtpBySms(phone, code) {
+    if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_FROM_NUMBER) {
+        throw new Error("Twilio credentials are not configured");
+    }
+
+    const auth = Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString("base64");
+    const body = new URLSearchParams({
+        To: phone,
+        From: TWILIO_FROM_NUMBER,
+        Body: `Your TuniBoost OTP code is ${code}. It expires in ${OTP_TTL_MINUTES} minutes.`,
+    });
+
+    const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}/Messages.json`, {
+        method: "POST",
+        headers: {
+            Authorization: `Basic ${auth}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+    });
+
+    if (!response.ok) {
+        const text = await response.text();
+        throw new Error(`Twilio error: ${text || response.status}`);
+    }
 }
 
 function schedulePersist() {
@@ -305,6 +375,91 @@ async function handleApi(req, res, urlObj) {
         return;
     }
 
+    if (req.method === "POST" && pathname === "/api/auth/send-otp") {
+        if (!checkRateLimit(req, "otp-send", 30)) {
+            sendJson(res, 429, { error: "Too many OTP requests. Try again later." });
+            return;
+        }
+
+        const body = await parseJsonBody(req);
+        const email = String(body.email || "").trim().toLowerCase();
+        const channel = String(body.channel || "").toLowerCase();
+        const phone = normalizeTunisiaPhone(body.phone || "");
+
+        if (!isValidEmail(email)) {
+            sendJson(res, 400, { error: "Invalid email" });
+            return;
+        }
+
+        if (channel !== "email" && channel !== "phone") {
+            sendJson(res, 400, { error: "Invalid OTP channel" });
+            return;
+        }
+
+        if (channel === "phone" && !phone) {
+            sendJson(res, 400, { error: "Invalid Tunisia phone" });
+            return;
+        }
+
+        const code = generateOtpCode();
+        const target = channel === "phone" ? phone : email;
+        const expiresAt = Date.now() + OTP_TTL_MINUTES * 60 * 1000;
+
+        if (channel === "email") {
+            await sendOtpByEmail(email, code);
+        } else {
+            await sendOtpBySms(phone, code);
+        }
+
+        db.otpCodes[email] = {
+            code,
+            channel,
+            target,
+            expiresAt,
+            verified: false,
+            sentAt: new Date().toISOString(),
+        };
+
+        await schedulePersist();
+        sendJson(res, 200, { ok: true, channel, targetMasked: target });
+        return;
+    }
+
+    if (req.method === "POST" && pathname === "/api/auth/verify-otp") {
+        if (!checkRateLimit(req, "otp-verify", 40)) {
+            sendJson(res, 429, { error: "Too many OTP verification attempts. Try again later." });
+            return;
+        }
+
+        const body = await parseJsonBody(req);
+        const email = String(body.email || "").trim().toLowerCase();
+        const code = String(body.code || "").trim();
+        const record = db.otpCodes[email];
+
+        if (!record) {
+            sendJson(res, 400, { error: "OTP not requested for this email" });
+            return;
+        }
+
+        if (Date.now() > Number(record.expiresAt || 0)) {
+            delete db.otpCodes[email];
+            await schedulePersist();
+            sendJson(res, 400, { error: "OTP code expired" });
+            return;
+        }
+
+        if (record.code !== code) {
+            sendJson(res, 400, { error: "Invalid OTP code" });
+            return;
+        }
+
+        record.verified = true;
+        record.verifiedAt = new Date().toISOString();
+        await schedulePersist();
+        sendJson(res, 200, { ok: true, verified: true });
+        return;
+    }
+
     if (req.method === "GET" && pathname === "/api/state") {
         const publicUsers = {};
         Object.keys(db.users || {}).forEach((email) => {
@@ -355,6 +510,12 @@ async function handleApi(req, res, urlObj) {
             return;
         }
 
+        const otpRecord = db.otpCodes[email];
+        if (!otpRecord || otpRecord.verified !== true) {
+            sendJson(res, 400, { error: "OTP verification required before registration" });
+            return;
+        }
+
         db.users[email] = {
             email,
             password: hashPassword(password),
@@ -366,6 +527,8 @@ async function handleApi(req, res, urlObj) {
             role: String(body.role || ""),
             stagePreference: String(body.stagePreference || ""),
         };
+
+        delete db.otpCodes[email];
 
         await schedulePersist();
         sendJson(res, 201, { ok: true, user: sanitizeUserPublic(db.users[email]) });
@@ -632,7 +795,9 @@ async function serveStatic(req, res, pathname) {
             ? "text/html; charset=utf-8"
             : ext === ".css"
                 ? "text/css; charset=utf-8"
-                : "application/javascript; charset=utf-8";
+                : ext === ".svg"
+                    ? "image/svg+xml"
+                    : "application/javascript; charset=utf-8";
         sendText(res, 200, fileBuffer, contentType);
     } catch {
         sendText(res, 500, "Failed to read static file");

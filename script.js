@@ -8,6 +8,7 @@ const TOKEN_KEY = "tuniboost_token";
 const JOBS_KEY = "tuniboost_jobs";
 const POSTS_KEY = "tuniboost_posts";
 const INBOX_KEY = "tuniboost_inbox";
+const DEFAULT_SITE_AVATAR = "/assets/tuniboost-pfp.svg";
 
 const authScreen = document.getElementById("auth-screen");
 const signupScreen = document.getElementById("signup-screen");
@@ -84,7 +85,6 @@ let allPosts = readJson(POSTS_KEY, []);
 let inboxStore = readJson(INBOX_KEY, {});
 let session = readJson(SESSION_KEY, null);
 let pendingRoleEmail = "";
-let generatedCode = "";
 let selectedRole = "";
 let seekerStagePref = "";
 let activeThreadUser = "";
@@ -92,6 +92,7 @@ let syncTimer = null;
 let isHydratingFromServer = false;
 let pendingRolePassword = "";
 let authToken = localStorage.getItem(TOKEN_KEY) || "";
+let otpVerifiedForSignup = false;
 
 function readJson(key, fallback) {
     try {
@@ -194,9 +195,7 @@ function getInitials(firstname = "", lastname = "") {
 }
 
 function createFallbackAvatar(firstname = "", lastname = "") {
-    const initials = getInitials(firstname, lastname);
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'><rect width='100%' height='100%' fill='%23172d47'/><text x='50%' y='56%' font-size='36' fill='%23d8ebff' font-family='Outfit,Arial,sans-serif' text-anchor='middle'>${initials}</text></svg>`;
-    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    return DEFAULT_SITE_AVATAR;
 }
 
 function getUserAvatar(user) {
@@ -669,7 +668,7 @@ backLoginBtn.addEventListener("click", () => {
     showScreen("auth-screen");
 });
 
-sendCodeBtn.addEventListener("click", () => {
+sendCodeBtn.addEventListener("click", async () => {
     const email = signupEmail.value.trim().toLowerCase();
     const phone = normalizeTunisiaPhone(signupPhone.value);
 
@@ -683,10 +682,19 @@ sendCodeBtn.addEventListener("click", () => {
         return;
     }
 
-    generatedCode = String(Math.floor(100000 + Math.random() * 900000));
     const channel = verifyChannel.value;
     const target = channel === "email" ? email : phone;
-    signupMessage.textContent = `Code envoye via ${channel} vers ${target}. Demo code: ${generatedCode}`;
+
+    try {
+        await apiRequest("/auth/send-otp", {
+            method: "POST",
+            body: JSON.stringify({ email, phone, channel }),
+        });
+        otpVerifiedForSignup = false;
+        signupMessage.textContent = `Code envoye via ${channel} vers ${target}.`;
+    } catch (error) {
+        signupMessage.textContent = error.message || "Impossible d'envoyer le code OTP.";
+    }
 });
 
 createAccountBtn.addEventListener("click", async () => {
@@ -718,13 +726,8 @@ createAccountBtn.addEventListener("click", async () => {
         return;
     }
 
-    if (!generatedCode) {
-        signupMessage.textContent = "Envoyez d'abord le code de verification.";
-        return;
-    }
-
-    if (code !== generatedCode) {
-        signupMessage.textContent = "Code de verification incorrect.";
+    if (!code) {
+        signupMessage.textContent = "Entrez le code OTP recu.";
         return;
     }
 
@@ -742,6 +745,22 @@ createAccountBtn.addEventListener("click", async () => {
             signupMessage.textContent = "Impossible de lire la photo. Reessayez.";
             return;
         }
+    }
+
+    try {
+        await apiRequest("/auth/verify-otp", {
+            method: "POST",
+            body: JSON.stringify({ email, code }),
+        });
+        otpVerifiedForSignup = true;
+    } catch (error) {
+        signupMessage.textContent = error.message || "Code OTP incorrect ou expire.";
+        return;
+    }
+
+    if (!otpVerifiedForSignup) {
+        signupMessage.textContent = "Verification OTP requise.";
+        return;
     }
 
     try {
@@ -774,7 +793,7 @@ createAccountBtn.addEventListener("click", async () => {
 
     pendingRoleEmail = email;
     pendingRolePassword = password;
-    generatedCode = "";
+    otpVerifiedForSignup = false;
     selectedRole = "";
     seekerStagePref = "";
     resetRoleButtons();
