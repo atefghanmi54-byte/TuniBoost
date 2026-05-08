@@ -1,0 +1,285 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TuniBoost | Recrutement Pro</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-grid" aria-hidden="true"></div>
+
+    <main class="container">
+        <section id="auth-screen" class="screen active">
+            <div class="auth-layout">
+                <article class="panel auth-card">
+                    <h1>TuniBoost</h1>
+                    <p class="muted">Connectez-vous pour acceder a la plateforme.</p>
+
+                    <form id="login-form" class="stack-form">
+                        <label class="field">
+                            <span>Email</span>
+                            <input id="login-email" type="email" placeholder="exemple@email.com" required>
+                        </label>
+                        <label class="field">
+                            <span>Mot de passe</span>
+                            <input id="login-password" type="password" placeholder="********" required>
+                        </label>
+                        <button id="login-btn" type="submit">Se connecter</button>
+                    </form>
+
+                    <p id="login-message" class="hint">Entrez votre email et mot de passe.</p>
+
+                    <div class="create-zone">
+                        <p>Pas encore de compte ?</p>
+                        <button id="go-signup-btn" type="button" class="ghost-btn">Creer un compte</button>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section id="signup-screen" class="screen">
+            <article class="panel">
+                <h2>Creation de compte</h2>
+                <p class="muted">Completez vos informations personnelles pour creer un compte.</p>
+
+                <form id="signup-form" class="grid-form">
+                    <label class="field">
+                        <span>Nom</span>
+                        <input id="signup-lastname" type="text" required>
+                    </label>
+                    <label class="field">
+                        <span>Prenom</span>
+                        <input id="signup-firstname" type="text" required>
+                    </label>
+                    <label class="field">
+                        <span>Age</span>
+                        <input id="signup-age" type="number" min="16" max="75" required>
+                    </label>
+                    <label class="field">
+                        <span>Email</span>
+                        <input id="signup-email" type="email" placeholder="exemple@email.com" required>
+                    </label>
+                    <label class="field">
+                        <span>Telephone tunisien</span>
+                        <input id="signup-phone" type="text" placeholder="+21612345678" required>
+                    </label>
+                    <label class="field">
+                        <span>Mot de passe</span>
+                        <input id="signup-password" type="password" minlength="6" required>
+                    </label>
+                    <label class="field">
+                        <span>Photo de profil</span>
+                        <input id="signup-avatar" type="file" accept="image/*">
+                    </label>
+                </form>
+
+                <div class="verify-box">
+                    <label class="field">
+                        <span>Recevoir le code via</span>
+                        <select id="verify-channel">
+                            <option value="email">Email</option>
+                            <option value="phone">Telephone</option>
+                        </select>
+                    </label>
+                    <button id="send-code-btn" type="button" class="ghost-btn">Envoyer le code</button>
+                    <label class="field">
+                        <span>Code de verification</span>
+                        <input id="verify-code" type="text" placeholder="6 chiffres" maxlength="6" required>
+                    </label>
+                </div>
+
+                <div class="actions-row">
+                    <button id="create-account-btn" type="button">Finaliser le compte</button>
+                    <button id="back-login-btn" type="button" class="ghost-btn">Retour login</button>
+                </div>
+                <p id="signup-message" class="hint">Un code sera requis pour finaliser le compte.</p>
+            </article>
+        </section>
+
+        <section id="role-screen" class="screen">
+            <article class="panel role-panel">
+                <h2>Configuration du profil</h2>
+                <p class="muted">Choisissez votre type de profil pour personnaliser votre accueil.</p>
+
+                <div class="role-buttons">
+                    <button id="role-seeker-btn" type="button" class="role-btn">Je suis chercheur de travail</button>
+                    <button id="role-recruiter-btn" type="button" class="role-btn">Je recrute (entreprise)</button>
+                </div>
+
+                <div id="stage-choice" class="stage-choice hidden">
+                    <p class="muted">Vous cherchez un stage ?</p>
+                    <div class="role-buttons">
+                        <button id="stage-yes-btn" type="button" class="role-btn">Oui, stage</button>
+                        <button id="stage-no-btn" type="button" class="role-btn">Non, emploi</button>
+                    </div>
+                </div>
+
+                <p id="role-message" class="hint">Selectionnez votre profil pour continuer.</p>
+                <button id="continue-role-btn" type="button" disabled>Continuer vers l'accueil</button>
+            </article>
+        </section>
+
+        <section id="app-screen" class="screen">
+            <header class="navbar panel">
+                <div class="nav-inner">
+                    <div class="profile-head">
+                        <img id="nav-avatar" class="avatar avatar-md" alt="Photo profil">
+                        <div>
+                            <h2 class="brand-title">TuniBoost</h2>
+                            <p id="welcome-text" class="muted">Bienvenue</p>
+                        </div>
+                    </div>
+                    <div class="nav-actions">
+                        <button class="tab-btn active" data-tab="home-tab">Accueil</button>
+                        <button class="tab-btn" data-tab="account-tab">Infos du compte</button>
+                        <button id="logout-btn" class="ghost-btn">Logout</button>
+                    </div>
+                </div>
+            </header>
+
+            <section id="home-tab" class="tab-content active">
+                <section class="stats">
+                    <article class="stat-card">
+                        <span class="stat-label">Offres publiees</span>
+                        <strong id="jobs-count">0</strong>
+                    </article>
+                    <article class="stat-card">
+                        <span class="stat-label">Etat</span>
+                        <strong id="status-text">Actif</strong>
+                    </article>
+                    <article class="stat-card">
+                        <span class="stat-label">Mise a jour</span>
+                        <strong id="updated-at">En cours</strong>
+                    </article>
+                </section>
+
+                <section class="home-social-grid">
+                    <div class="feed-column">
+                        <section id="publish-section" class="panel">
+                            <div class="panel-head">
+                                <h3>Publier une offre</h3>
+                                <p class="muted">Disponible pour les recruteurs uniquement.</p>
+                            </div>
+
+                            <form id="job-form" class="job-form">
+                                <label class="field">
+                                    <span>Titre du poste</span>
+                                    <input id="title" type="text" required>
+                                </label>
+                                <label class="field">
+                                    <span>Entreprise</span>
+                                    <input id="company" type="text" required>
+                                </label>
+                                <label class="field">
+                                    <span>Ville</span>
+                                    <input id="location" type="text" required>
+                                </label>
+                                <label class="field">
+                                    <span>Type</span>
+                                    <select id="job-type" required>
+                                        <option value="CDI">CDI - Contrat a duree indeterminee</option>
+                                        <option value="CDD">CDD - Contrat a duree determinee</option>
+                                        <option value="Stage">Stage - Convention de stage</option>
+                                        <option value="Freelance">Freelance - Mission independante</option>
+                                    </select>
+                                </label>
+                                <label class="field">
+                                    <span>Experience</span>
+                                    <select id="experience" required>
+                                        <option value="Junior">Junior</option>
+                                        <option value="Mid">Mid</option>
+                                        <option value="Senior">Senior</option>
+                                    </select>
+                                </label>
+                                <label class="field">
+                                    <span>Salaire</span>
+                                    <input id="salary" type="text" placeholder="Ex: 2200 TND">
+                                </label>
+                                <label class="field">
+                                    <span>Description (max 70 lettres)</span>
+                                    <textarea id="description" maxlength="70" required></textarea>
+                                </label>
+                                <label class="field">
+                                    <span>Telephone contact (216)</span>
+                                    <input id="contact-phone" type="text" placeholder="+21612345678" required>
+                                </label>
+                                <button id="submit-btn" type="submit">Ajouter l'offre</button>
+                            </form>
+                            <p id="publish-message" class="hint">Les offres doivent contenir un numero tunisien valide.</p>
+                        </section>
+
+                        <section class="panel">
+                            <div class="panel-head">
+                                <h3>Creer un post</h3>
+                                <p class="muted">Partagez une annonce, un conseil ou une actualite.</p>
+                            </div>
+                            <form id="post-form" class="post-form">
+                                <textarea id="post-content" maxlength="220" placeholder="Ecrire un post..." required></textarea>
+                                <button id="post-submit-btn" type="submit">Publier le post</button>
+                            </form>
+                        </section>
+
+                        <section class="panel">
+                            <div class="panel-head">
+                                <h3>Fil d'actualites</h3>
+                            </div>
+                            <div id="posts-feed" class="posts-feed"></div>
+                        </section>
+
+                        <section class="panel">
+                            <div class="panel-head">
+                                <h3>Offres disponibles</h3>
+                            </div>
+
+                            <div class="filters">
+                                <label class="field">
+                                    <span>Recherche</span>
+                                    <input id="search-input" type="text" placeholder="Poste ou entreprise">
+                                </label>
+                                <label class="field">
+                                    <span>Filtre ville</span>
+                                    <input id="filter-location" type="text" placeholder="Ex: Tunis">
+                                </label>
+                            </div>
+
+                            <p id="results-count" class="hint">0 resultat(s)</p>
+                            <div id="jobs" class="jobs-list"></div>
+                        </section>
+                    </div>
+
+                    <aside class="inbox-column panel">
+                        <div class="panel-head">
+                            <h3>Boite de reception</h3>
+                            <p class="muted">Messages directs avec les personnes.</p>
+                        </div>
+                        <div id="inbox-list" class="inbox-list"></div>
+                        <div id="inbox-thread" class="inbox-thread">
+                            <p class="muted">Selectionnez une conversation.</p>
+                        </div>
+                        <form id="inbox-form" class="comment-form">
+                            <input id="inbox-input" type="text" placeholder="Ecrire un message..." disabled required>
+                            <button id="inbox-send-btn" type="submit" disabled>Envoyer</button>
+                        </form>
+                    </aside>
+                </section>
+            </section>
+
+            <section id="account-tab" class="tab-content">
+                <article class="panel">
+                    <h3>Infos du compte</h3>
+                    <div class="account-avatar-box">
+                        <img id="account-avatar" class="avatar avatar-lg" alt="Photo de profil">
+                    </div>
+                    <div id="account-summary" class="account-summary"></div>
+                </article>
+            </section>
+        </section>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

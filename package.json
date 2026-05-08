@@ -1,0 +1,10 @@
+﻿{
+  "name": "tuniboost",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TuniBoost full-stack app",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}
